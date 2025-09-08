@@ -1,13 +1,18 @@
 package com.openfx.handlers;
 
+import java.sql.Connection;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.List;
 
+import com.openfx.connections.MySqlConnection;
 import com.openfx.handlers.CreateNewConstraintHandler.CreateNewConstraintsTableRow;
 import com.openfx.handlers.CreateNewIndexHandler.CreateNewIndexTableRow;
 import com.openfx.handlers.CreateNewTableHandler.ConstraintsTableRow;
 import com.openfx.handlers.CreateNewTableHandler.ForeignKeyRow;
-import com.openfx.handlers.CreateNewTableHandler.TableRow;
+import com.openfx.handlers.CreateNewTableHandler.CreationTableRow;
 import com.openfx.ui.MySqlUI;
 
 import javafx.beans.property.BooleanProperty;
@@ -56,6 +61,8 @@ public class CreateNewForeignKeyHandler implements EventHandler<ActionEvent> {
 	public String whiteThemeCss = CreateNewForeignKeyHandler.class.getResource("/whiteTheme.css").toExternalForm();
 	public String darkThemeCss = CreateNewForeignKeyHandler.class.getResource("/darkTheme.css").toExternalForm();
 	public String selectedTheme= whiteThemeCss;
+	private Connection currentConnection;
+	private Connection connection;
 
 	public CreateNewForeignKeyHandler(CreateNewTableHandler createNewTableHandler,MySqlUI mysqlui) {
 		// TODO Auto-generated constructor stub
@@ -63,6 +70,9 @@ public class CreateNewForeignKeyHandler implements EventHandler<ActionEvent> {
 		this.mysqlui = mysqlui;
 	}
 
+	public CreateNewForeignKeyHandler(Connection currentConnection) {
+		this.currentConnection = currentConnection;
+	}
 	
 	@Override
 	public void handle(ActionEvent event) {
@@ -102,8 +112,20 @@ public class CreateNewForeignKeyHandler implements EventHandler<ActionEvent> {
 //		 referenceTableView.getStyleClass().add("referenceTableView");
 		 
 		 ObservableList<String> data = FXCollections.observableArrayList(
-				 "default names", "city", "address", "film", "category", "pincode", "age"
+//				 "default names", "city", "address", "film", "category", "pincode", "age"
 				 );
+		 try {
+
+			 Statement stmt = this.mysqlui.currentConnection.createStatement();
+			 ResultSet rs = stmt.executeQuery("Show tables");
+			 
+			 while (rs.next()) {
+				 data.add(rs.getString(1));
+				 System.out.println(rs.getString(1));
+			 }
+		 } catch (SQLException e) {
+			 e.printStackTrace();
+		 }
 		 
 		 // Filtered list wrapper
 		 FilteredList<String> filteredData = new FilteredList<>(data, s -> true);

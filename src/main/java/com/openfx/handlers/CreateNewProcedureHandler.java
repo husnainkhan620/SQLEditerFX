@@ -1,6 +1,6 @@
 package com.openfx.handlers;
 
-import com.openfx.handlers.CreateNewTableHandler.TableRow;
+import com.openfx.handlers.CreateNewTableHandler.CreationTableRow;
 //import com.openfx.handlers.CreateNewViewHandler.ViewTableRow;
 import com.openfx.ui.MySqlUI;
 

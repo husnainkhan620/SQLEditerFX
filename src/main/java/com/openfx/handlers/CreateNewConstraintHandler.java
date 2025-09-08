@@ -6,7 +6,7 @@ import java.util.List;
 import com.openfx.handlers.CreateNewFunctionHandler.FunctionTableRow;
 import com.openfx.handlers.CreateNewIndexHandler.CreateNewIndexTableRow;
 import com.openfx.handlers.CreateNewTableHandler.ConstraintsTableRow;
-import com.openfx.handlers.CreateNewTableHandler.TableRow;
+import com.openfx.handlers.CreateNewTableHandler.CreationTableRow;
 import com.openfx.ui.MySqlUI;
 
 import javafx.beans.property.BooleanProperty;
@@ -144,9 +144,9 @@ public class CreateNewConstraintHandler implements EventHandler<ActionEvent> {
 //		 rowNumCol.setSortable(false);
 
 		 TableColumn<CreateNewConstraintsTableRow, String> colType = new TableColumn<>("Type");
-		 colType.setCellValueFactory(cell -> cell.getValue().typeProperty());
+		 colType.setCellValueFactory(cell -> cell.getValue().dataTypeProperty());
 		 colType.setCellFactory(TextFieldTableCell.forTableColumn());
-		 colType.setOnEditCommit(e -> e.getRowValue().typeProperty().set(e.getNewValue()));	
+		 colType.setOnEditCommit(e -> e.getRowValue().dataTypeProperty().set(e.getNewValue()));	
 		 rowNumCol.setPrefWidth(150);
 		 
 		 newConstraintsColumnsTableView = new TableView<>();
@@ -156,7 +156,18 @@ public class CreateNewConstraintHandler implements EventHandler<ActionEvent> {
 		 newConstraintsColumnsTableView.getColumns().addAll(columnNameCol,rowNumCol,colType);
 		 newConstraintsColumnsTableView.setItems(CreateNewConstraintsData);
 		 newConstraintsColumnsTableView.getItems().clear();
+		 //newConstraintsColumnsTableView.setItems(createNewTableHandler.getData());
 		 
+		
+		 for (CreationTableRow row : createNewTableHandler.getData()) {
+			 CreateNewConstraintsData.add(new CreateNewConstraintsTableRow(
+		        
+		         row.getColumnName(),
+		         row.getdataType()
+		     ));
+		 }
+
+		 newConstraintsColumnsTableView.setItems(CreateNewConstraintsData);
 		 
 		 Label checkExpressionLabel = new Label("Expression:");
 		 columnLabel.setId("labels");
@@ -352,7 +363,7 @@ public class CreateNewConstraintHandler implements EventHandler<ActionEvent> {
 	public static class CreateNewConstraintsTableRow {
 
 		private final StringProperty columnName = new SimpleStringProperty("");
-		private final StringProperty type = new SimpleStringProperty("");
+		private final ObjectProperty dataType = new SimpleObjectProperty("");
 		private final SimpleIntegerProperty rowNumber;	
 	    private final BooleanProperty selected = new SimpleBooleanProperty(false);
 
@@ -360,24 +371,40 @@ public class CreateNewConstraintHandler implements EventHandler<ActionEvent> {
 		public CreateNewConstraintsTableRow( String columnNameText,int rowNum,  String type) {
 			this.columnName.set(columnNameText);
 			this.rowNumber = new SimpleIntegerProperty();
-			this.type.set(type);
+			this.dataType.set(type);
 		}      
 
 
 		public CreateNewConstraintsTableRow(int rowNum) {
 			//this.rowNumber = new SimpleIntegerProperty(rowNum);
 			this.columnName.set(""); // default
-			this.type.set(""); // default
+			this.dataType.set(""); // default
 			this.rowNumber = new SimpleIntegerProperty(rowNum);
 		}
 
 				
+		public CreateNewConstraintsTableRow(String columnNameText,String type) {
+			this.columnName.set(columnNameText);
+			this.dataType.set(type);
+			this.rowNumber = new SimpleIntegerProperty();
+			// TODO Auto-generated constructor stub
+		}
+
+
 		public StringProperty columnNameProperty() { return columnName; }
 		public String getColumnName() { return columnName.get(); }
 		public void setColumnName(String value) { columnName.set(value); }
 		    
 		public IntegerProperty rowNumberProperty() { return rowNumber; }
-		public StringProperty typeProperty() { return type; }
+		public Integer getrowNumber() { return rowNumber.get(); }
+		public void setrowNumber(Integer value) { rowNumber.set(value); }
+		
+//		public StringProperty typeProperty() { return type; }
+//		public String gettype() { return type.get(); }
+//		public void settype(String value) { type.set(value); }
+		public ObjectProperty<String> dataTypeProperty() { return dataType; }
+        public Object getdataType() { return dataType.get(); }
+		public void setdataType(String value) { dataType.set(value); }
 		
 		public BooleanProperty selectedProperty() { return selected; }
 		public boolean isSelected() { return selected.get(); }

@@ -5,7 +5,7 @@ import java.util.List;
 
 import com.openfx.handlers.CreateNewConstraintHandler.CreateNewConstraintsTableRow;
 import com.openfx.handlers.CreateNewTableHandler.IndexTableRow;
-import com.openfx.handlers.CreateNewTableHandler.TableRow;
+import com.openfx.handlers.CreateNewTableHandler.CreationTableRow;
 import com.openfx.handlers.CreateNewTableHandler.TriggersTableRow;
 import com.openfx.ui.MySqlUI;
 
