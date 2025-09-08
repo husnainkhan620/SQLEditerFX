@@ -980,6 +980,12 @@
 .referenceTableView, .columnsTableView, .IndexTableView{
 	-fx-pref-height: 200;
 }	
+
+.table-view.referenceTableView .column-header-background {
+    visibility: hidden;
+    -fx-padding: -1em;
+}
+
 #checkExpressionField{
 	-fx-pref-height: 300;
 	-fx-pref-width: 500;

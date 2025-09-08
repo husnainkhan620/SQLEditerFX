@@ -1,5 +1,12 @@
 package com.openfx.handlers;
 
+import java.sql.Connection;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.sql.Statement;
+import java.util.ArrayList;
+import java.util.List;
+
 import org.openjfx.fx.Menu_Items_FX;
 
 //import com.openfx.handlers.CreateNewConstraintHandler.ConstraintsTableRow;
@@ -20,6 +27,7 @@ import javafx.beans.property.StringProperty;
 import javafx.beans.value.ChangeListener;
 import javafx.beans.value.ObservableValue;
 import javafx.collections.FXCollections;
+import javafx.collections.ListChangeListener;
 import javafx.collections.ObservableList;
 import javafx.collections.transformation.FilteredList;
 import javafx.event.ActionEvent;
@@ -81,13 +89,16 @@ public class CreateNewTableHandler implements EventHandler<ActionEvent> {
 	public CreateNewTriggerHandler createNewTriggerHandler;
 	public CreateNewIndexHandler createNewIndexHandler;
 	public Scene createNewIndexScene;
-	public TextArea generatedSQLQueryTextAreaGeneral ;
+	public TextArea generatedSQLQueryTextAreaGeneral;
 	public TextField tablenameValueField;
 	public TextField autoincrementField ;
 	public ComboBox<String> engineFieldComboBox ;
 	public ComboBox<String> charsetdropdown ;
 	public ComboBox<String> collationComboBox ;
 	public  CheckBox partitionedCheckbox ;
+	private Statement stmt ;
+	public TableView<CreationTableRow> table;
+	
 
 	public CreateNewTableHandler(MySqlUI mysqlui) {
 
@@ -113,6 +124,7 @@ public class CreateNewTableHandler implements EventHandler<ActionEvent> {
 		this.generatedSQLQueryHandler = generatedSQLQueryHandler;
 		// TODO Auto-generated constructor stub
 	}
+
 
 	@Override
 	public void handle(ActionEvent event) {
@@ -216,8 +228,23 @@ public class CreateNewTableHandler implements EventHandler<ActionEvent> {
 		//engineLabel.setId("createTableTabLabels");
 		engineFieldComboBox = new ComboBox<>();
 		engineFieldComboBox.getStyleClass().add("combobox");		
-	    engineFieldComboBox.getItems().addAll("InnoDB","MyISAM","MEMORY","CSV","ARCHIVE","EXAMPLE","FEDERATED","HEAP","MERGE","NDB");
+	   // engineFieldComboBox.getItems().addAll("InnoDB","MyISAM","MEMORY","CSV","ARCHIVE","EXAMPLE","FEDERATED","HEAP","MERGE","NDB");
  
+		try {
+		    stmt = this.mysqlui.currentConnection.createStatement();
+		    
+		    ResultSet rs = stmt.executeQuery("SHOW ENGINES");
+		    System.out.println("Show character set"+ rs);
+		    while (rs.next()) {
+		        // The first column is 'Charset'
+		        String engineNames = rs.getString("Engine");
+		        engineFieldComboBox.getItems().add(engineNames);
+		    }
+		    
+		} catch (SQLException e1) {
+		    e1.printStackTrace();
+		}
+	    
 
 	    // Listener for selection change
 	    engineFieldComboBox.valueProperty().addListener((observable, oldValue, newValue) -> {
@@ -281,10 +308,26 @@ public class CreateNewTableHandler implements EventHandler<ActionEvent> {
 		charsetLabel.setId("charsetLabel");
 		charsetdropdown = new ComboBox<>();
 		charsetdropdown.getStyleClass().add("combobox");
-		charsetdropdown.getItems().addAll("BIGINT","YEAR","json","varchar(100)");
+		//charsetdropdown.getItems().addAll("BIGINT","YEAR","json","varchar(100)");
+		
+		try {
+		    stmt = this.mysqlui.currentConnection.createStatement();
+		    
+		    ResultSet rs = stmt.executeQuery("SHOW CHARACTER SET");
+		    System.out.println("Show character set"+ rs);
+		    while (rs.next()) {
+		        // The first column is 'Charset'
+		        String charsetName = rs.getString("Charset");
+		        charsetdropdown.getItems().add(charsetName);
+		    }
+		    
+		} catch (SQLException e1) {
+		    e1.printStackTrace();
+		}
 		
 		charsetdropdown.valueProperty().addListener((observable, oldValue, newValue) -> {
-	    	updateTableSQLQuery();
+			loadCollationsForCharset(newValue);
+			updateTableSQLQuery();
 	    });
 
 	    // Alternatively, using setOnAction (also works for selection change)
@@ -306,6 +349,20 @@ public class CreateNewTableHandler implements EventHandler<ActionEvent> {
 		collationLabel.setId("charsetLabel");
 		collationComboBox = new ComboBox<>();
 		collationComboBox.getStyleClass().add("combobox");
+		
+//		try {
+//		    //Statement stmt = this.mysqlui.currentConnection.createStatement();
+//		    ResultSet rs = stmt.executeQuery("SHOW COLLATION");
+//		    System.out.println("Show collation set"+ rs);
+//		    while (rs.next()) {
+//		        
+//		        String collationName = rs.getString("Collation");
+//		        collationComboBox.getItems().add(collationName);
+//		    }
+//		    
+//		} catch (SQLException e1) {
+//		    e1.printStackTrace();
+//		}
 		
 		collationComboBox.valueProperty().addListener((observable, oldValue, newValue) -> {
 	    	updateTableSQLQuery();
@@ -493,9 +550,29 @@ public class CreateNewTableHandler implements EventHandler<ActionEvent> {
 		stage.show();
 	}
 
-		
+	private void loadCollationsForCharset(String charset) {
+	    collationComboBox.getItems().clear();
 
-    public static class TableRow {
+	    String query = "SHOW COLLATION WHERE Charset = '" + charset + "'";
+	    try (//Statement stmt = this.mysqlui.currentConnection.createStatement();
+	         ResultSet rs = stmt.executeQuery(query)) {
+
+	        while (rs.next()) {
+	            String collationName = rs.getString("Collation");
+	            collationComboBox.getItems().add(collationName);
+	        }
+
+	        // Optionally auto-select the first/default collation
+	        if (!collationComboBox.getItems().isEmpty()) {
+	            collationComboBox.getSelectionModel().selectFirst();
+	        }
+
+	    } catch (SQLException e) {
+	        e.printStackTrace();
+	    }
+	}
+
+    public static class CreationTableRow {
     	
     	private final SimpleIntegerProperty rowNumber;
         private final StringProperty columnName = new SimpleStringProperty("");
@@ -513,7 +590,7 @@ public class CreateNewTableHandler implements EventHandler<ActionEvent> {
 		private final  StringProperty checkExpression = new SimpleStringProperty("");
 		
 
-        public TableRow( String columnNameText,int rowNum,  String dataTypeComboBox, boolean notNullCheckBox,  boolean autoIncrementCheckBox,String keyComboBox,String defaultValueText,
+        public CreationTableRow( String columnNameText,int rowNum,  String dataTypeComboBox, boolean notNullCheckBox,  boolean autoIncrementCheckBox,String keyComboBox,String defaultValueText,
         		String extraText, String expressionText,String commentText) {
             this.rowNumber = new SimpleIntegerProperty(rowNum);
             this.columnName.set(columnNameText);
@@ -527,11 +604,11 @@ public class CreateNewTableHandler implements EventHandler<ActionEvent> {
             this.comment.set(commentText);
         }
         
-        public TableRow(int rowNum) {
+        public CreationTableRow(int rowNum) {
             this.rowNumber = new SimpleIntegerProperty(rowNum);
         }
 
-        public TableRow( String constraintNameText,String columnNameText,String ownerName,  String type, String checkExpression) {
+        public CreationTableRow( String constraintNameText,String columnNameText,String ownerName,  String type, String checkExpression) {
             this.rowNumber = new SimpleIntegerProperty();
 			this.constraintName.set(constraintNameText);
             this.columnName.set(columnNameText);
@@ -541,31 +618,70 @@ public class CreateNewTableHandler implements EventHandler<ActionEvent> {
            } 
 
 		public IntegerProperty rowNumberProperty() { return rowNumber; }
+		
         public StringProperty columnNameProperty() { return columnName; }
+        public String getColumnName() { return columnName.get(); }
+		public void setColumnName(String value) { columnName.set(value); }
+        
         public ObjectProperty<String> dataTypeProperty() { return dataType; }
+        public String getdataType() { return dataType.get(); }
+		public void setdataType(String value) { dataType.set(value); }
+        
         public BooleanProperty notNullProperty() { return notNull; }
+		public boolean isnotNull() { return notNull.get(); }
+		public void setnotNull(boolean value) { notNull.set(value); }
+        
         public BooleanProperty autoIncrementProperty() { return autoIncrement; }
+		public boolean isautoIncrement() { return autoIncrement.get(); }
+		public void setautoIncrement(boolean value) { autoIncrement.set(value); }
+        
         public ObjectProperty<String> keyProperty() { return key; }
+        public String getkey() { return key.get(); }
+   		public void setkey(String value) { key.set(value); }
+        
         public StringProperty defaultValueProperty() { return defaultValue; }
+        public String getdefaultValue() { return defaultValue.get(); }
+		public void setdefaultValue(String value) { defaultValue.set(value); }
+		
         public StringProperty extraProperty() { return extra; }
+        public String getextra() { return extra.get(); }
+ 		public void setextra(String value) { extra.set(value); }
+        
         public StringProperty expressionProperty() { return expression; }
+        public String getexpression() { return expression.get(); }
+ 		public void setexpression(String value) { expression.set(value); }
+        
         public StringProperty commentProperty() { return comment; }
+        public String getcomment() { return comment.get(); }
+ 		public void setcomment(String value) { comment.set(value); }
+        
         
         public StringProperty constraintNameProperty() { return constraintName; }
+        public String getconstraintName() { return constraintName.get(); }
+ 		public void setconstraintName(String value) { constraintName.set(value); }
+ 		
         public StringProperty ownerNameProperty() { return owner; }	       
+        public String getownerName() { return owner.get(); }
+ 		public void setownerName(String value) { owner.set(value); }
+ 		
         public StringProperty typeProperty() { return type; }
+        public String gettype() { return type.get(); }
+ 		public void settype(String value) { type.set(value); }
+ 		
         public StringProperty checkExpressionProperty() { return checkExpression; }
+        public String getcheckExpression() { return checkExpression.get(); }
+ 		public void setcheckExpression(String value) { checkExpression.set(value); }
     }
     	
 
-    private final ObservableList<TableRow> data = FXCollections.observableArrayList();
+    private final ObservableList<CreationTableRow> data = FXCollections.observableArrayList();
     private final ObservableList<String> dataTypeOptions = FXCollections.observableArrayList("BIGINT","BIGINT UNSIGNED","BINARY","BIT","BLOB","BOOL","CHAR","DATE","DATETIME","DECIMAL","DOUBLE","DOUBLE PRECISION","DOUBLE PRECISION UNSIGNED",
 			 "DOUBLE UNSIGNED","ENUM","FLOAT","GEOMETRY","GEOMETRY COLLECTION","INT","INT UNSIGNED","INTEGER", "INTEGER UNSIGNED","LINESTRING","LONG VARBINARY","LONG VARCHAR","LONG BLOB",
 			 "LONGTEXT","MEDIUMBLOB","MEDIUMINT","MEDIUMINT UNSIGNED","MEDIUMTEXT","MULTILINESTRING","MULTIPOINT","MULTIPOLYGON","NUMERIC","POINT","POLYGON","REAL","SET","SMALLINT","SMALLINT UNSIGNED",
 			 "TEXT","TIME","TIMESTAMP","TINYBLOB","TINYINT","TINYINT UNSIGNED","TINYTEXT","VARBINARY","VARCHAR","YEAR","json","varchar(100)");
     private final ObservableList<String> keyOptions = FXCollections.observableArrayList("PRIMARY", "UNIQUE", "FOREIGN");
     
-    public ObservableList<TableRow> getData() {
+    public ObservableList<CreationTableRow> getData() {
         return data;
     }
     
@@ -688,20 +804,20 @@ public class CreateNewTableHandler implements EventHandler<ActionEvent> {
 //        	row.setText(event.getNewValue());
 //        });
          
-		TableColumn<TableRow, String> colName = new TableColumn<>("Column Name");
+		TableColumn<CreationTableRow, String> colName = new TableColumn<>("Column Name");
 		colName.setCellValueFactory(cell -> cell.getValue().columnNameProperty());
 		colName.setCellFactory(TextFieldTableCell.forTableColumn());
 		colName.setOnEditCommit(e -> e.getRowValue().columnNameProperty().set(e.getNewValue()));
 		colName.setPrefWidth(150);
 
 		// 2. Row Number #
-		TableColumn<TableRow, Number> rowNumCol = new TableColumn<>("#");
+		TableColumn<CreationTableRow, Number> rowNumCol = new TableColumn<>("#");
 		rowNumCol.setCellValueFactory(cell -> cell.getValue().rowNumberProperty());
 		rowNumCol.setSortable(false);
 		rowNumCol.setPrefWidth(100);
 
 		// 3. DataType
-		TableColumn<TableRow, String> dataTypeCol = new TableColumn<>("DataType");
+		TableColumn<CreationTableRow, String> dataTypeCol = new TableColumn<>("DataType");
 		dataTypeCol.setCellValueFactory(cell -> cell.getValue().dataTypeProperty());
 		dataTypeCol.setPrefWidth(150);
 		//	        dataTypeCol.setCellFactory(col -> {
@@ -766,7 +882,7 @@ public class CreateNewTableHandler implements EventHandler<ActionEvent> {
 	                // Update model on selection
 	                comboBox.setOnAction(e -> {
 	                    if (getIndex() >= 0 && getIndex() < getTableView().getItems().size()) {
-	                        TableRow row = getTableView().getItems().get(getIndex());
+	                    	CreationTableRow row = getTableView().getItems().get(getIndex());
 	                        row.dataTypeProperty().set(comboBox.getValue());
 	                    }
 	                });
@@ -786,27 +902,27 @@ public class CreateNewTableHandler implements EventHandler<ActionEvent> {
 	        });
 	        
 	        // 4. Not Null
-	        TableColumn<TableRow, Boolean> notNullCol = new TableColumn<>("Not Null");
+	        TableColumn<CreationTableRow, Boolean> notNullCol = new TableColumn<>("Not Null");
 	        notNullCol.setCellValueFactory(cell -> cell.getValue().notNullProperty());
 	        notNullCol.setCellFactory(CheckBoxTableCell.forTableColumn(notNullCol));
 	        notNullCol.setPrefWidth(75);
 
 	        // 5. Auto Increment
-	        TableColumn<TableRow, Boolean> autoIncCol = new TableColumn<>("Auto Increment");
+	        TableColumn<CreationTableRow, Boolean> autoIncCol = new TableColumn<>("Auto Increment");
 	        autoIncCol.setCellValueFactory(cell -> cell.getValue().autoIncrementProperty());
 	        autoIncCol.setCellFactory(CheckBoxTableCell.forTableColumn(autoIncCol));
 	        autoIncCol.setPrefWidth(75);
 
 	        // 6. Key
-	        TableColumn<TableRow, String> keyCol = new TableColumn<>("Key");
+	        TableColumn<CreationTableRow, String> keyCol = new TableColumn<>("Key");
 	        keyCol.setCellValueFactory(cell -> cell.getValue().keyProperty());
 	        keyCol.setPrefWidth(100);
 	        keyCol.setCellFactory(col -> {
-	            TableCell<TableRow, String> cell = new TableCell<>() {
+	            TableCell<CreationTableRow, String> cell = new TableCell<>() {
 	                private final ComboBox<String> comboBox = new ComboBox<>(keyOptions);
 	                {
 	                    	comboBox.setOnAction(e -> {
-	                    	TableRow row = getTableView().getItems().get(getIndex());
+	                    	CreationTableRow row = getTableView().getItems().get(getIndex());
 	                        row.keyProperty().set(comboBox.getValue());
 	                    });
 	                }
@@ -839,27 +955,27 @@ public class CreateNewTableHandler implements EventHandler<ActionEvent> {
 	        });
 
 	        // 7. Default
-	        TableColumn<TableRow, String> defaultCol = new TableColumn<>("Default");
+	        TableColumn<CreationTableRow, String> defaultCol = new TableColumn<>("Default");
 	        defaultCol.setCellValueFactory(cell -> cell.getValue().defaultValueProperty());
 	        defaultCol.setCellFactory(TextFieldTableCell.forTableColumn());
 	        defaultCol.setOnEditCommit(e -> e.getRowValue().defaultValueProperty().set(e.getNewValue()));
 	        defaultCol.setPrefWidth(150);
 
 	        // 8. ExtraExpression
-	        TableColumn<TableRow, String> extraCol = new TableColumn<>("Extra");
+	        TableColumn<CreationTableRow, String> extraCol = new TableColumn<>("Extra");
 	        extraCol.setCellValueFactory(cell -> cell.getValue().extraProperty());
 	        extraCol.setCellFactory(TextFieldTableCell.forTableColumn());
 	        extraCol.setOnEditCommit(e -> e.getRowValue().extraProperty().set(e.getNewValue()));
 	        extraCol.setPrefWidth(150);
 	        
-	        TableColumn<TableRow, String> expCol = new TableColumn<>("Expression");
+	        TableColumn<CreationTableRow, String> expCol = new TableColumn<>("Expression");
 	        expCol.setCellValueFactory(cell -> cell.getValue().expressionProperty());
 	        expCol.setCellFactory(TextFieldTableCell.forTableColumn());
 	        expCol.setOnEditCommit(e -> e.getRowValue().expressionProperty().set(e.getNewValue()));
 	        expCol.setPrefWidth(150);
 
 	        // 9. Comment
-	        TableColumn<TableRow, String> commentCol = new TableColumn<>("Comment");
+	        TableColumn<CreationTableRow, String> commentCol = new TableColumn<>("Comment");
 	        commentCol.setCellValueFactory(cell -> cell.getValue().commentProperty());
 	        commentCol.setCellFactory(TextFieldTableCell.forTableColumn());
 	        commentCol.setOnEditCommit(e -> e.getRowValue().commentProperty().set(e.getNewValue()));
@@ -867,13 +983,14 @@ public class CreateNewTableHandler implements EventHandler<ActionEvent> {
 		
 
         // Create table
-        TableView<TableRow> table = new TableView<>();
+         table = new TableView<>();
         table.getStyleClass().add("TableView");
         table.setColumnResizePolicy(TableView.UNCONSTRAINED_RESIZE_POLICY);
         table.setEditable(true);
         table.getColumns().addAll(rowNumCol,colName, dataTypeCol,notNullCol, autoIncCol,keyCol,defaultCol,extraCol,expCol,commentCol);
         table.setItems(data);
         table.getItems().clear();
+        table.getItems().addListener((ListChangeListener<CreationTableRow>) c -> updateTableSQLQuery());
 	    
 		//Label  neew = new Label("Columns");
 //		TableView ColumnsTableView = new TableView();
@@ -908,20 +1025,20 @@ public class CreateNewTableHandler implements EventHandler<ActionEvent> {
 //        });
         
         if (data.isEmpty()) {
-            data.add(new TableRow("actor_name", data.size() + 1, "VARCHAR(100)", true, false, "PRIMARY", "N/A", "NONE", "", "Stores actor name"));
+            data.add(new CreationTableRow("actor_name", data.size() + 1, "VARCHAR(100)", true, false, "PRIMARY", "N/A", "NONE", "", "Stores actor name"));
         }
         
        // data.add(new TableRow("actor_name", data.size() + 1, "VARCHAR(100)", true, false, "PRIMARY", "N/A", "NONE", "", "Stores actor name"));
         addButton.setOnAction(e -> {
         	int newRowNumber = data.size() + 1;
         	//data.add(new TableRow("col_name",newRowNumber,"Char",true,false,"pri","kl","hj","kl","kl"));
-        	TableRow newRow = new TableRow(newRowNumber);
+        	CreationTableRow newRow = new CreationTableRow(newRowNumber);
         	data.add(newRow);
         });
            
 
         removeButton.setOnAction(e -> {
-            TableRow selected = table.getSelectionModel().getSelectedItem();
+        	CreationTableRow selected = table.getSelectionModel().getSelectedItem();
             if (selected != null) {
                 data.remove(selected);
                 // Re-number remaining rows
@@ -934,7 +1051,7 @@ public class CreateNewTableHandler implements EventHandler<ActionEvent> {
 		Button addColumnButton = new Button ("Add Column");
 		addColumnButton.setId("buttons");
 		addColumnButton.setOnAction(new CreateNewColumnHandler(this,mysqlui));
-	
+	   
 
 		buttons1HBox.getChildren().addAll(addButton,removeButton,addColumnButton);
 		bottomHBox.getChildren().addAll(spacer,buttons1HBox);
@@ -2078,53 +2195,160 @@ public static class ReferenceKeyRow{
 		return partitionsTab;
 	}
    
-	
 	private void updateTableSQLQuery() {
-		
-		String tableName = tablenameValueField.getText();
-		String engineName =engineFieldComboBox.getValue() ;
-		String autoIncrement = autoincrementField.getText();
-		String charset = charsetdropdown.getValue();
-		String collation = collationComboBox.getValue();
-	    String partition =partitionedCheckbox.isSelected() ? "PARTITIONED" : " ";
-	    
-	    String tableSQL = "CREATE TABLE [IF NOT EXISTS] ";
-	    
-	    if(tableName != null && !tableName.isEmpty()) {
-	    	tableSQL+= tableName;
-	    	tableSQL+= " (\n" + "\n" + ")\n";
-	    }
-	    
-	    if(tableName != null && !tableName.isEmpty()) {
-	    	if (engineName != null && !engineName.isEmpty()) {
-	    		tableSQL += "ENGINE NAME = "+ engineName +"\n";
-	    	}
+	    String tableName = tablenameValueField.getText();
+	    String engineName = engineFieldComboBox.getValue();
+	    String autoIncrement = autoincrementField.getText();
+	    String charset = charsetdropdown.getValue();
+	    String collation = collationComboBox.getValue();
+	    String partition = partitionedCheckbox.isSelected() ? "PARTITIONED" : "";
 
-	    	if (autoIncrement != null && !autoIncrement.isEmpty()) {
-	    		tableSQL += "AUTO INCREMENT = "+  autoIncrement +"\n";
-	    	}
-	    	
-	    	if (charset != null && !charset.isEmpty()) {
-	    		tableSQL += "DEFAULT CHARSET = "+ charset +"\n";
-	    	}
-	    	
-	    	if (collation != null && !collation.isEmpty()) {
-	    		tableSQL += "COLLATE = "+ collation +"\n";
-	    	}
-	    	
-	    	if (partition != null && !partition.isEmpty()) {
-	    		tableSQL += partition;
-	    	}
-	    	
-	    	generatedSQLQueryTextAreaGeneral.setText(tableSQL);
-	    	System.out.println(tableSQL);
+	    if (tableName == null || tableName.isEmpty()) {
+	        generatedSQLQueryTextAreaGeneral.setText("-- ❌ Table name is required.");
+	        return;
 	    }
 
+	    StringBuilder tableSQL = new StringBuilder("CREATE TABLE IF NOT EXISTS ");
+	    tableSQL.append(tableName).append(" (\n");
+
+	    List<String> colDefs = new ArrayList<>();
+	    List<String> pkDefs = new ArrayList<>();
+	    List<String> uniqueDefs = new ArrayList<>();
+	    List<String> fkDefs = new ArrayList<>();
+	    List<String> checkDefs = new ArrayList<>();
+
+	    for (CreationTableRow row : table.getItems()) {
+	        StringBuilder col = new StringBuilder();
+
+	        // Column name and type
+	        if (row.getColumnName() != null && !row.getColumnName().isEmpty()) {
+	            col.append(row.getColumnName()).append(" ");
+	        } else {
+	            continue; // skip invalid rows
+	        }
+
+	        if (row.getdataType() != null && !row.getdataType().isEmpty()) {
+	            col.append(row.getdataType());
+	        }
+
+	        // Column constraints
+	        if (row.isnotNull()) col.append(" NOT NULL");
+	        if (row.isautoIncrement()) col.append(" AUTO_INCREMENT");
+	        if (row.getdefaultValue() != null && !row.getdefaultValue().isEmpty()) {
+	            col.append(" DEFAULT '").append(row.getdefaultValue()).append("'");
+	        }
+	        if (row.getextra() != null && !row.getextra().isEmpty()) {
+	            col.append(" ").append(row.getextra());
+	        }
+	        if (row.getexpression() != null && !row.getexpression().isEmpty()) {
+	            col.append(" AS (").append(row.getexpression()).append(")");
+	        }
+	        if (row.getcomment() != null && !row.getcomment().isEmpty()) {
+	            col.append(" COMMENT '").append(row.getcomment()).append("'");
+	        }
+
+	        colDefs.add(col.toString());
+
+	        // Handle Keys
+	        String keyType = row.getkey();
+	        if (keyType != null) {
+	            switch (keyType.toUpperCase()) {
+	                case "PRIMARY":
+	                    pkDefs.add("PRIMARY KEY (" + row.getColumnName() + ")");
+	                    break;
+	                case "UNIQUE":
+	                    uniqueDefs.add("UNIQUE (" + row.getColumnName() + ")");
+	                    break;
+	                case "FOREIGN":
+	                    fkDefs.add("FOREIGN KEY (" + row.getColumnName() + ") REFERENCES some_table(id)");
+	                    break;
+	            }
+	        }
+
+	        // Handle Check Constraints
+	        if (row.getcheckExpression() != null && !row.getcheckExpression().isEmpty()) {
+	            String cname = row.getconstraintName() != null && !row.getconstraintName().isEmpty()
+	                    ? row.getconstraintName()
+	                    : "chk_" + row.getColumnName();
+	            checkDefs.add("CONSTRAINT " + cname + " CHECK (" + row.getcheckExpression() + ")");
+	        }
+	    }
+
+	    // Join column definitions and constraints
+	    List<String> allDefs = new ArrayList<>(colDefs);
+	    allDefs.addAll(pkDefs);
+	    allDefs.addAll(uniqueDefs);
+	    allDefs.addAll(fkDefs);
+	    allDefs.addAll(checkDefs);
+
+	    tableSQL.append(String.join(",\n", allDefs));
+	    tableSQL.append("\n)\n");
+
+	    // Table options
+	    if (engineName != null && !engineName.isEmpty()) {
+	        tableSQL.append("ENGINE=").append(engineName).append("\n");
+	    }
+	    if (autoIncrement != null && !autoIncrement.isEmpty()) {
+	        tableSQL.append("AUTO_INCREMENT=").append(autoIncrement).append("\n");
+	    }
+	    if (charset != null && !charset.isEmpty()) {
+	        tableSQL.append("DEFAULT CHARSET=").append(charset).append("\n");
+	    }
+	    if (collation != null && !collation.isEmpty()) {
+	        tableSQL.append("COLLATE=").append(collation).append("\n");
+	    }
+	    if (partition != null && !partition.isEmpty()) {
+	        tableSQL.append(partition);
+	    }
+
+	    generatedSQLQueryTextAreaGeneral.setText(tableSQL.toString());
+	    System.out.println(tableSQL);
 	}
 	
-
-
-	    
-	}
+	
+//	private void updateTableSQLQuery() {
+//		
+//		String tableName = tablenameValueField.getText();
+//		String engineName =engineFieldComboBox.getValue() ;
+//		String autoIncrement = autoincrementField.getText();
+//		String charset = charsetdropdown.getValue();
+//		String collation = collationComboBox.getValue();
+//	    String partition =partitionedCheckbox.isSelected() ? "PARTITIONED" : " ";
+//	    
+//	    String tableSQL = "CREATE TABLE [IF NOT EXISTS] ";
+//	    
+//	    if(tableName != null && !tableName.isEmpty()) {
+//	    	tableSQL+= tableName;
+//	    	tableSQL+= " (\n" + "\n" + ")\n";
+//	    }
+//	    
+//	    if(tableName != null && !tableName.isEmpty()) {
+//	    	if (engineName != null && !engineName.isEmpty()) {
+//	    		tableSQL += "ENGINE NAME = "+ engineName +"\n";
+//	    	}
+//
+//	    	if (autoIncrement != null && !autoIncrement.isEmpty()) {
+//	    		tableSQL += "AUTO INCREMENT = "+  autoIncrement +"\n";
+//	    	}
+//	    	
+//	    	if (charset != null && !charset.isEmpty()) {
+//	    		tableSQL += "DEFAULT CHARSET = "+ charset +"\n";
+//	    	}
+//	    	
+//	    	if (collation != null && !collation.isEmpty()) {
+//	    		tableSQL += "COLLATE = "+ collation +"\n";
+//	    	}
+//	    	
+//	    	if (partition != null && !partition.isEmpty()) {
+//	    		tableSQL += partition;
+//	    	}
+//	    	
+//	    	generatedSQLQueryTextAreaGeneral.setText(tableSQL);
+//	    	System.out.println(tableSQL);
+//	    }
+//
+//	}
+    
+}
 
 

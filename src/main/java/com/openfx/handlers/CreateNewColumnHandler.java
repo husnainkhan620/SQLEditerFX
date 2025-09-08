@@ -1,12 +1,16 @@
 package com.openfx.handlers;
 
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.sql.Statement;
+
 import javax.swing.text.Element;
 
 
 import org.openjfx.fx.Menu_Items_FX;
 
 import com.openfx.handlers.CreateNewTableHandler.ConstraintsTableRow;
-import com.openfx.handlers.CreateNewTableHandler.TableRow;
+import com.openfx.handlers.CreateNewTableHandler.CreationTableRow;
 import com.openfx.ui.MySqlUI;
 
 import javafx.beans.value.ChangeListener;
@@ -60,6 +64,9 @@ public class CreateNewColumnHandler implements EventHandler<ActionEvent> {
 	public TextField expressionvalueTextField;
 	public TextField extravalueTextField;
 	public TextArea commentvalueTextField;
+	public ComboBox<String> collationComboBox;
+	public TextField tablenameValueField;
+	private Statement stmt;
 	
 
 	public CreateNewColumnHandler(CreateNewTableHandler createNewTableHandler,MySqlUI mysqlui) {
@@ -86,7 +93,7 @@ public class CreateNewColumnHandler implements EventHandler<ActionEvent> {
 	private String extra;
 	private String expression;
 	private String comment;	
-	private TableRow newRow;
+	private CreationTableRow newRow;
 	
 	ObservableList<String> dataTypeitems = FXCollections.observableArrayList(
 		    "DOUBLE UNSIGNED", "ENUM", "FLOAT", "GEOMETRY", "GEOMETRY COLLECTION", "INT", 
@@ -98,7 +105,8 @@ public class CreateNewColumnHandler implements EventHandler<ActionEvent> {
 		    "TINYINT UNSIGNED", "TINYTEXT", "VARBINARY", "VARCHAR", "YEAR", "json", 
 		    "varchar(100)"
 		);
-	public TextField tablenameValueField;
+	
+	
 
 //private ObservableList<TableRow> data = FXCollections.observableArrayList();
 //	 public CreateNewColumnHandler(ObservableList<TableRow> data) {
@@ -217,10 +225,27 @@ public class CreateNewColumnHandler implements EventHandler<ActionEvent> {
 		 Label  charsetlabel = new Label("Charset :");
 		 charsetlabel.setId("labels");
 		 ComboBox<String> charsetComboBox = new ComboBox();
-		 charsetComboBox.getItems().addAll("Primary Key","Unique Key");
+		 //charsetComboBox.getItems().addAll("Primary Key","Unique Key");
+		 
+		 try {
+			    stmt = this.mysqlui.currentConnection.createStatement();
+			    
+			    ResultSet rs = stmt.executeQuery("SHOW CHARACTER SET");
+			    System.out.println("Show character set"+ rs);
+			    while (rs.next()) {
+			        // The first column is 'Charset'
+			        String charsetName = rs.getString("Charset");
+			        charsetComboBox.getItems().add(charsetName);
+			    }
+			    
+			} catch (SQLException e1) {
+			    e1.printStackTrace();
+			}
+			
+		 
 		 Label  collationlabel = new Label("Collation :");
-		 ComboBox<String> collationComboBox = new ComboBox();
-		 collationComboBox.getItems().addAll("Primary Key","Unique Key");
+		 collationComboBox = new ComboBox();
+		 //collationComboBox.getItems().addAll("Primary Key","Unique Key");
 		 charsethbox.getChildren().addAll(charsetlabel,charsetComboBox,collationlabel,collationComboBox);
 		 
 		 columnPropertiesVbox.getChildren().addAll(propertiesLabel,nameValueHbox,datatypeHBox,checkboxHBox,defaultHbox,extraHbox,expressionHbox,charsethbox);
@@ -331,7 +356,7 @@ public class CreateNewColumnHandler implements EventHandler<ActionEvent> {
 		 int rowNumber =  createNewTableHandler.getData().size() + 1;
 		 okButton.setOnAction(e -> {
 
-			    TableRow newRow = new TableRow(
+			 CreationTableRow newRow = new CreationTableRow(
 			    	columnNameTextField.getText(),
 			        rowNumber,
 			        datatypeComboBox.getValue(),
@@ -344,6 +369,7 @@ public class CreateNewColumnHandler implements EventHandler<ActionEvent> {
 			        commentvalueTextField.getText()
 			    );
 
+			    
 			    ConstraintsTableRow newR = new ConstraintsTableRow(
 			    		keyvalueTextField.getText(),
 			    		columnNameTextField.getText(),
@@ -433,16 +459,38 @@ public class CreateNewColumnHandler implements EventHandler<ActionEvent> {
 		 stage.show();
 	}
 	
+//	private void loadCollationsForCharset(String charset) {
+//		collationComboBox.getItems().clear();
+//
+//	    String query = "SHOW COLLATION WHERE Charset = '" + charset + "'";
+//	    try (//Statement stmt = this.mysqlui.currentConnection.createStatement();
+//	         ResultSet rs = stmt.executeQuery(query)) {
+//
+//	        while (rs.next()) {
+//	            String collationName = rs.getString("Collation");
+//	            collationComboBox.getItems().add(collationName);
+//	        }
+//
+//	        // Optionally auto-select the first/default collation
+//	        if (!collationComboBox.getItems().isEmpty()) {
+//	            collationComboBox.getSelectionModel().selectFirst();
+//	        }
+//
+//	    } catch (SQLException e) {
+//	        e.printStackTrace();
+//	    }
+//	}
+	
 	public void updateConstraintsKeyName() {
-	   // String tableName = tablenameValueField.getText(); // <-- passed from CreateNewTableHandler
+	    String tableName = createNewTableHandler.tablenameValueField.getText(); // <-- passed from CreateNewTableHandler
 	    String type = typeComboBox.getValue();
 
-	 //   if (tableName != null && !tableName.isBlank() && type != null) {
+	   if (tableName != null && !tableName.isBlank() && type != null) {
 	        if ("PRIMARY".equals(type)) {
-	            keyvalueTextField.setText( "_pk");
+	            keyvalueTextField.setText(tableName + "_pk");
 	        } else if ("UNIQUE".equals(type)) {
-	            keyvalueTextField.setText("_uni");
+	            keyvalueTextField.setText(tableName + "_uni");
 	        }
 	    }
 	}
-//}
+}
